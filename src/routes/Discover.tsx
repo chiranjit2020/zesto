@@ -2,16 +2,22 @@ import { useMemo, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { RECIPES, CATALOG_META } from '../data/catalog';
 import { filterRecipes, EMPTY_FILTERS, activeFilterCount, type RecipeFilters } from '../domain/search';
-import { RecipeCard } from '../components/RecipeCard';
+import { DishCard } from '../components/Dish';
 import { Chip, EmptyState } from '../components/ui/primitives';
 import { Sheet } from '../components/ui/Sheet';
 import { Segmented, RangeControl } from '../components/ui/Segmented';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
 import { EQUIPMENT_OPTIONS } from '../state/prefs';
+import { useKitchen } from '../state/kitchen';
+import { buildWhatsAppFeedbackUrl, isFeedbackConfigured } from '../lib/feedback/whatsapp';
+import { track } from '../lib/track';
 import type { EquipmentId } from '../domain/types';
 
 const CHAPTERS = [...new Set(RECIPES.map((r) => r.chapter))];
+/** the book's chapter names, in book order, short enough for a button */
+const SHORT = ['Quick', 'Breakfast', 'Maggi and noodles', 'Rice', 'Roti and bread', 'Eggs', 'Comfort', 'Snacks', 'Sweet', 'Almost nothing left'];
+const addRecipeUrl = isFeedbackConfigured ? buildWhatsAppFeedbackUrl('recipe', 'recipes') : null;
 
 export function Discover() {
   const [params, setParams] = useSearchParams();
@@ -23,40 +29,51 @@ export function Discover() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const results = useMemo(() => filterRecipes(RECIPES, filters), [filters]);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const favorites = useKitchen((s) => s.favorites);
+
+  const results = useMemo(
+    () => filterRecipes(RECIPES, filters).filter((r) => !savedOnly || favorites.includes(r.number)),
+    [filters, savedOnly, favorites],
+  );
+  const nothingSaved = savedOnly && favorites.length === 0;
   const count = activeFilterCount(filters);
 
   const patch = (p: Partial<RecipeFilters>) => setFilters((f) => ({ ...f, ...p }));
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Discover</h1>
-      <p className="text-sm text-content-muted -mt-2">
-        All {String(CATALOG_META.recipe_count)} recipes from the book. Works offline.
-      </p>
-
-      <input
-        type="search"
-        value={filters.query}
-        onChange={(e) => patch({ query: e.target.value })}
-        placeholder="Search recipes, ingredients…"
-        className="w-full rounded-full border border-line bg-surface-raised px-4 py-3 text-sm focus:border-brand outline-none"
-        aria-label="Search recipes"
-      />
-
-      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
-        <button onClick={() => setSheetOpen(true)} className="z-chip z-tap !py-2 border-brand/40 text-brand">
-          <Icon name="checklist" size={14} />
-          Filters{count > 0 ? ` · ${count}` : ''}
+    <>
+      <h1>All {String(CATALOG_META.recipe_count)} recipes</h1>
+      <label className="search">
+        <Icon name="search" size={20} />
+        <input
+          type="search"
+          value={filters.query}
+          onChange={(e) => patch({ query: e.target.value })}
+          placeholder="Dish or ingredient"
+          aria-label="Search recipes"
+          autoComplete="off"
+        />
+      </label>
+      <div className="row">
+        <button className="pill" aria-pressed={count > 0} onClick={() => setSheetOpen(true)}>
+          <Icon name="filter" size={18} />
+          Filters{count > 0 ? ` (${count})` : ''}
         </button>
-        <Chip active={filters.maxCostInr === 30} onClick={() => patch({ maxCostInr: filters.maxCostInr === 30 ? null : 30 })}>Under ₹30</Chip>
-        <Chip active={filters.maxTimeMinutes === 15} onClick={() => patch({ maxTimeMinutes: filters.maxTimeMinutes === 15 ? null : 15 })}>15 min</Chip>
-        <Chip active={filters.noCook} onClick={() => patch({ noCook: !filters.noCook })}>No cooking</Chip>
-        <Chip active={filters.diet === 'vegetarian'} onClick={() => patch({ diet: filters.diet === 'vegetarian' ? 'any' : 'vegetarian' })}>Veg</Chip>
-        <Chip active={filters.highProtein} onClick={() => patch({ highProtein: !filters.highProtein })}>High protein</Chip>
+        <button className="pill" aria-pressed={savedOnly} onClick={() => setSavedOnly(!savedOnly)}>Saved</button>
+        {CHAPTERS.map((c, i) => (
+          <button
+            key={c}
+            className="pill"
+            aria-pressed={filters.chapters.includes(c)}
+            onClick={() => patch({ chapters: filters.chapters.includes(c) ? [] : [c] })}
+          >
+            {SHORT[i] ?? c}
+          </button>
+        ))}
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-xs text-content-muted">
+      <div className="flex items-center justify-between gap-3 mt-4 mb-4 text-content-muted">
         <span className="shrink-0">
           {results.length} {results.length === 1 ? 'recipe' : 'recipes'}
         </span>
@@ -76,15 +93,19 @@ export function Discover() {
 
       {results.length === 0 ? (
         <EmptyState
-          icon="search"
-          title="No recipes match"
-          body="Loosen a filter or clear the search."
-          action={<Button variant="secondary" size="sm" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all</Button>}
+          icon={savedOnly ? 'heart' : 'search'}
+          title={nothingSaved ? 'Nothing saved yet' : 'No recipe matches that'}
+          body={nothingSaved ? 'Tap Save on a recipe and it shows up here.' : 'Try one ingredient, like egg or rice, or clear the filters.'}
+          action={
+            <Button variant="secondary" size="sm" onClick={() => { setFilters(EMPTY_FILTERS); setSavedOnly(false); }}>
+              Show all recipes
+            </Button>
+          }
         />
       ) : (
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="dishes">
           {results.map((r) => (
-            <RecipeCard key={r.number} recipe={r} />
+            <DishCard key={r.number} recipe={r} />
           ))}
         </div>
       )}
@@ -172,29 +193,27 @@ export function Discover() {
               ))}
             </div>
           </div>
-          <div>
-            <div className="text-sm font-bold mb-2">Chapter</div>
-            <div className="flex flex-wrap gap-1.5">
-              {CHAPTERS.map((c) => (
-                <Chip
-                  key={c}
-                  active={filters.chapters.includes(c)}
-                  onClick={() =>
-                    patch({
-                      chapters: filters.chapters.includes(c)
-                        ? filters.chapters.filter((x) => x !== c)
-                        : [...filters.chapters, c],
-                    })
-                  }
-                >
-                  {c.replace(/ *[—–].*/, '').replace(/\/.*/, '').slice(0, 22)}
-                </Chip>
-              ))}
-            </div>
+          <div className="flex flex-wrap gap-1.5">
+            <Chip active={filters.noCook} onClick={() => patch({ noCook: !filters.noCook })}>No cooking</Chip>
+            <Chip active={filters.highProtein} onClick={() => patch({ highProtein: !filters.highProtein })}>High protein</Chip>
           </div>
         </div>
       </Sheet>
-    </div>
+
+      {addRecipeUrl && (
+        <a
+          className="check plain"
+          style={{ marginTop: 28 }}
+          href={addRecipeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => track('add_recipe_clicked')}
+        >
+          <span>Can’t find your favourite? Send us the recipe</span>
+          <Icon name="next" size={20} />
+        </a>
+      )}
+    </>
   );
 }
 

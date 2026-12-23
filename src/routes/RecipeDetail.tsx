@@ -1,218 +1,153 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, Navigate } from 'react-router-dom';
-import { RECIPE_BY_SLUG, INGREDIENT_BY_ID } from '../data/catalog';
+import { useEffect, useState } from 'react';
+import { Navigate, useParams, Link } from 'react-router-dom';
+import { RECIPE_BY_SLUG, STAPLE_IDS } from '../data/catalog';
 import { usePantry } from '../state/pantry';
 import { useKitchen } from '../state/kitchen';
+import { useWeek } from '../state/week';
+import { useSession } from '../state/session';
 import { costView } from '../domain/cost';
-import { RecipeMeta, recipeArt } from '../components/RecipeMeta';
-import { PageHeader } from '../components/PageHeader';
-import { Badge, EstimateTag } from '../components/ui/primitives';
-import { ButtonLink, Button } from '../components/ui/Button';
-import { ZWatermark } from '../components/ui/ZMark';
-import { Icon } from '../components/ui/Icon';
+import { nameList, SHELF } from '../domain/picks';
+import { equipmentLabel } from '../lib/format';
 import { shareRecipe } from '../lib/shareCard';
+import { stage } from '../three/client';
 import { track } from '../lib/track';
+import { Pic } from '../components/Dish';
+import { Icon } from '../components/ui/Icon';
 
 export function RecipeDetail() {
   const { slug } = useParams();
   const recipe = slug ? RECIPE_BY_SLUG.get(slug) : undefined;
-  const pantryHas = usePantry((s) => s.items.map((i) => i.ingredientId));
-  const addPantry = usePantry((s) => s.add);
-  const { isFavorite, toggleFavorite } = useKitchen();
+  const { items, add } = usePantry();
+  const saved = useKitchen((s) => !!recipe && s.favorites.includes(recipe.number));
+  const toggleFavorite = useKitchen((s) => s.toggleFavorite);
+  const extra = useWeek((s) => s.extra);
+  const setWeek = useWeek((s) => s.set);
+  const say = useSession((s) => s.say);
   const [sharing, setSharing] = useState(false);
 
-  const split = useMemo(() => {
-    if (!recipe) return { have: [], need: [], optional: [] };
-    const have: string[] = [];
-    const need: string[] = [];
-    const optional: string[] = [];
-    for (const ing of recipe.ingredients) {
-      const id = ing.canonical[0];
-      const label = INGREDIENT_BY_ID.get(id)?.name ?? ing.name;
-      const isStaple = id && recipe.stapleIngredients.includes(id);
-      if (ing.optional) optional.push(ing.raw);
-      else if (isStaple || (id && pantryHas.includes(id))) have.push(label);
-      else need.push(id ?? ing.name);
-    }
-    return {
-      have: [...new Set(have)],
-      need: [...new Set(need)],
-      optional,
-    };
-  }, [recipe, pantryHas]);
-
   useEffect(() => {
-    if (recipe) track('recipe_viewed', { recipe_number: recipe.number });
+    if (!recipe) return;
+    stage.dish(recipe);
+    track('recipe_viewed', { recipe_number: recipe.number });
   }, [recipe]);
 
   if (!recipe) return <Navigate to="/discover" replace />;
 
+  const have = new Set([...items.map((i) => i.ingredientId), ...STAPLE_IDS]);
+  const missing = recipe.keyIngredients.filter((id) => !have.has(id));
+  const listed = missing.every((id) => extra.includes(id));
   const cost = costView(recipe);
-  const fav = isFavorite(recipe.number);
+  const priciest = Math.max(...cost.items.map((i) => i.costInr), 1);
+  const n = recipe.nutrition;
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="" />
-
-      <div className="-mt-2 rounded-xl overflow-hidden relative h-28" style={{ backgroundImage: recipeArt(recipe) }}>
-        <div className="absolute inset-0 grid place-items-center">
-          <ZWatermark size={64} />
-        </div>
+    <>
+      <h1>{recipe.title}</h1>
+      <p className="soft" style={{ marginTop: 8 }}>{recipe.tagline}</p>
+      <div className="nums">
+        <div><b>₹{recipe.costInr}</b>estimated</div>
+        <div><b>{recipe.timeMinutes}</b>minutes</div>
+        <div><b>{recipe.steps.length}</b>steps</div>
+        <div><b>{n.proteinG}g</b>protein, est.</div>
       </div>
+      <p className="soft" style={{ marginBottom: 14 }}>
+        {recipe.equipment.map(equipmentLabel).join(' or ')}. {recipe.level} level
+        {recipe.serves > 1 ? `, serves ${recipe.serves}` : ''}
+        {recipe.tags.includes('uses-leftovers') ? ', good for leftovers' : ''}.
+      </p>
+      {missing.length === 0 ? (
+        <p className="ok">You have everything for this.</p>
+      ) : listed ? (
+        <p className="ok">{cap(nameList(missing))} {missing.length > 1 ? 'are' : 'is'} on your shopping list.</p>
+      ) : (
+        <button
+          className="btn alt"
+          onClick={() => {
+            setWeek({ extra: [...new Set([...extra, ...missing])] });
+            say('Added. Find it under Week.');
+          }}
+        >
+          Add {nameList(missing)} to my shopping list
+        </button>
+      )}
 
-      <header>
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold text-balance">{recipe.title}</h1>
-          <button
-            onClick={() => toggleFavorite(recipe.number)}
-            aria-label={fav ? 'Remove from favorites' : 'Save to favorites'}
-            aria-pressed={fav}
-            className="z-tap shrink-0 grid place-items-center"
-          >
-            <Icon
-              name="star"
-              size={22}
-              className={fav ? 'text-caution fill-caution' : 'text-content-faint'}
-            />
-          </button>
-        </div>
-        <p className="text-sm text-content-muted mt-1">{recipe.tagline}</p>
-        <div className="mt-3">
-          <RecipeMeta recipe={recipe} size="md" />
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <Badge tone="neutral">{recipe.level}</Badge>
-          <Badge tone="neutral">{recipe.chapter.replace(/ *[—–].*/, '').slice(0, 26)}</Badge>
-          {recipe.tags.includes('uses-leftovers') && (
-            <Badge tone="positive"><Icon name="reuse" size={12} /> uses leftovers</Badge>
-          )}
-          {recipe.serves > 1 && <Badge tone="neutral">serves {recipe.serves}</Badge>}
-        </div>
-      </header>
-
-      <section className="grid grid-cols-2 gap-3">
-        <div className="z-card p-3.5">
-          <div className="text-2xs font-bold uppercase tracking-wide text-content-faint mb-1.5">
-            You already have
-          </div>
-          <ul className="text-sm space-y-0.5">
-            {split.have.map((h) => (
-              <li key={h} className="text-positive">✓ {h}</li>
-            ))}
-            {split.have.length === 0 && <li className="text-content-faint">—</li>}
-          </ul>
-        </div>
-        <div className="z-card p-3.5">
-          <div className="text-2xs font-bold uppercase tracking-wide text-content-faint mb-1.5">You need</div>
-          <ul className="text-sm space-y-0.5">
-            {split.need.map((id) => (
-              <li key={id} className="flex items-center justify-between gap-2">
-                <span className="text-content-muted">○ {INGREDIENT_BY_ID.get(id)?.name ?? id}</span>
-                <button
-                  onClick={() => addPantry(id)}
-                  className="text-2xs font-bold text-brand"
-                  aria-label={`Add ${id} to pantry`}
-                >
-                  + pantry
-                </button>
+      <section style={{ marginTop: 22 }}>
+        <h2>Ingredients</h2>
+        <ul className="list">
+          {recipe.ingredients.map((ing, i) => {
+            const id = ing.canonical.find((c) => SHELF.includes(c));
+            const need = !!id && !ing.optional && missing.includes(id);
+            return (
+              <li key={i}>
+                {id ? <Pic ingredient={id} /> : <span style={{ width: 46 }} />}
+                <span>
+                  {ing.raw}
+                  {ing.optional && !/optional/i.test(ing.raw) && <span className="soft"> (optional)</span>}
+                </span>
+                {need && (
+                  <button
+                    className="link"
+                    aria-label={`I have ${nameList([id])}`}
+                    onClick={() => {
+                      add(id);
+                      track('pantry_updated', { action: 'add', ingredient_count: usePantry.getState().items.length });
+                    }}
+                  >
+                    I have it
+                  </button>
+                )}
               </li>
-            ))}
-            {split.need.length === 0 && <li className="text-positive font-semibold">nothing — you're set</li>}
-          </ul>
-        </div>
-      </section>
-
-      <ButtonLink to={`/cook/${recipe.slug}`} size="lg" block>
-        Start cooking →
-      </ButtonLink>
-
-      <section className="z-card p-4">
-        <h2 className="font-bold mb-1.5">Why you'll love it</h2>
-        <p className="text-sm text-content-muted leading-relaxed">{recipe.whyYoullLoveIt}</p>
+            );
+          })}
+        </ul>
       </section>
 
       <section>
-        <h2 className="font-bold mb-2">Ingredients</h2>
-        <ul className="z-card divide-y divide-line">
-          {recipe.ingredients.map((ing, i) => (
-            <li key={i} className="px-4 py-2.5 text-sm flex items-center justify-between gap-3">
-              <span className={ing.optional ? 'text-content-faint' : ''}>
-                {ing.raw}
-                {ing.optional && <span className="text-2xs"> · optional</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="z-card p-4">
-        <h2 className="font-bold mb-2 flex items-center gap-1.5">
-          <Icon name="money" size={17} className="text-caution" /> Money hack
-        </h2>
-        <p className="text-sm text-content-muted leading-relaxed">{recipe.moneyHack}</p>
-        {recipe.swapIt && (
-          <>
-            <h3 className="font-bold text-sm mt-3 mb-1 flex items-center gap-1.5">
-              <Icon name="shuffle" size={15} className="text-brand" /> Swap it
-            </h3>
-            <p className="text-sm text-content-muted leading-relaxed">{recipe.swapIt}</p>
-          </>
-        )}
-      </section>
-
-      <section className="z-card p-4">
-        <h2 className="font-bold mb-2">
-          Cost breakdown <EstimateTag />
-        </h2>
-        <ul className="text-sm space-y-1">
-          {cost.items.map((it) => (
-            <li key={it.item} className="flex justify-between">
-              <span className="text-content-muted">{it.item}</span>
-              <span className="tabular-nums">₹{it.costInr}</span>
-            </li>
-          ))}
-          <li className="flex justify-between font-bold border-t border-line pt-1.5 mt-1.5">
-            <span>Estimated total</span>
-            <span className="tabular-nums">
-              {cost.rangeLabel ?? `₹${cost.estimateInr}`}
-            </span>
-          </li>
-        </ul>
-        <p className="text-2xs text-content-faint mt-2">{cost.disclaimer}</p>
-      </section>
-
-      <section className="z-card p-4">
-        <h2 className="font-bold mb-2">
-          Nutrition <EstimateTag label="estimated · low confidence" />
-        </h2>
-        <div className="grid grid-cols-5 gap-2 text-center">
-          {[
-            ['kcal', recipe.nutrition.calories],
-            ['protein', `${recipe.nutrition.proteinG}g`],
-            ['carbs', `${recipe.nutrition.carbsG}g`],
-            ['fat', `${recipe.nutrition.fatG}g`],
-            ['fibre', `${recipe.nutrition.fibreG}g`],
-          ].map(([label, val]) => (
-            <div key={label}>
-              <div className="z-stat-num text-sm">{val}</div>
-              <div className="text-2xs text-content-faint">{label}</div>
-            </div>
-          ))}
-        </div>
-        <p className="text-2xs text-content-faint mt-2">
-          Estimated from ingredient quantities — the book has no nutrition data. Treat as a
-          rough guide, not a medical-grade figure.
-        </p>
-      </section>
-
-      {recipe.closingLine && (
-        <p className="text-center text-sm italic text-content-muted px-6">"{recipe.closingLine}"</p>
-      )}
-
-      <div className="flex gap-2">
-        <ButtonLink to={`/cook/${recipe.slug}`} block>Start cooking</ButtonLink>
-        <Button
-          variant="secondary"
+        <details>
+          <summary>All {recipe.steps.length} steps</summary>
+          <ol className="steps">{recipe.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+        </details>
+        <details>
+          <summary>Where the ₹{recipe.costInr} goes</summary>
+          <div>
+            {cost.items.map((it) => (
+              <div className="bar" key={it.item}>
+                <span>{it.item}</span>
+                <i style={{ width: `${(it.costInr / priciest) * 100}%` }} />
+                <b>₹{it.costInr}</b>
+              </div>
+            ))}
+            {cost.rangeLabel && <p style={{ marginTop: 8 }}><b>Estimated total {cost.rangeLabel}</b></p>}
+            <p className="soft" style={{ marginTop: 8 }}>{cost.disclaimer}</p>
+          </div>
+        </details>
+        <details>
+          <summary>Spend less{recipe.swapIt ? ' or swap' : ''}</summary>
+          <div>
+            <p>{recipe.moneyHack}</p>
+            {recipe.swapIt && <p style={{ marginTop: 10 }}>{recipe.swapIt}</p>}
+          </div>
+        </details>
+        <details>
+          <summary>Nutrition, estimated</summary>
+          <div>
+            <p>
+              About {n.calories} kcal, {n.proteinG}g protein, {n.carbsG}g carbs, {n.fatG}g fat and {n.fibreG}g fibre.
+            </p>
+            <p className="soft" style={{ marginTop: 8 }}>
+              Worked out from the ingredient quantities, because the book has no nutrition data. A rough guide, not a medical figure.
+            </p>
+          </div>
+        </details>
+        <details>
+          <summary>Why you’ll love it</summary>
+          <div>
+            <p>{recipe.whyYoullLoveIt}</p>
+            {recipe.closingLine && <p className="soft" style={{ marginTop: 10 }}>{recipe.closingLine}</p>}
+          </div>
+        </details>
+        <button
+          className="check plain"
           disabled={sharing}
           onClick={async () => {
             setSharing(true);
@@ -223,13 +158,27 @@ export function RecipeDetail() {
             }
           }}
         >
-          {sharing ? 'Preparing…' : 'Share'}
-        </Button>
-      </div>
+          <span>{sharing ? 'Preparing the picture' : 'Share this recipe'}</span>
+          <Icon name="next" size={20} />
+        </button>
+      </section>
 
-      <Link to="/discover" className="block text-center text-xs font-semibold text-brand pt-2">
-        ← Back to all recipes
-      </Link>
-    </div>
+      <div className="cta">
+        <button
+          className="btn alt"
+          aria-pressed={saved}
+          onClick={() => {
+            toggleFavorite(recipe.number);
+            say(saved ? 'Removed from saved' : 'Saved');
+          }}
+        >
+          <Icon name="heart" size={20} className={saved ? 'fill-current' : ''} />
+          {saved ? 'Saved' : 'Save'}
+        </button>
+        <Link className="btn" to={`/cook/${recipe.slug}`}>Start cooking</Link>
+      </div>
+    </>
   );
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

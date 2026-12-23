@@ -1,16 +1,11 @@
-@import '@fontsource/quicksand/400.css';
-@import '@fontsource/quicksand/500.css';
-@import '@fontsource/quicksand/600.css';
-@import '@fontsource/quicksand/700.css';
-/* Quicksand has no Bengali glyphs — used for the bn lines in Onboarding.tsx,
-   the app's one bilingual surface (MASTER PROMPT — ZESTO FIRST-USE EXPERIENCE
-   REDESIGN.md §4/§5), so that Bangla text renders in a real Bengali typeface
-   instead of whatever the OS happens to substitute. */
+@import '@fontsource/baloo-da-2/600.css';
+@import '@fontsource/baloo-da-2/700.css';
 @import '@fontsource/hind-siliguri/400.css';
 @import '@fontsource/hind-siliguri/500.css';
 @import '@fontsource/hind-siliguri/600.css';
 @import '@fontsource/hind-siliguri/700.css';
 @import './styles/tokens.css';
+@import './styles/screens.css';
 
 @tailwind base;
 @tailwind components;
@@ -21,7 +16,8 @@
     -webkit-tap-highlight-color: transparent;
   }
   html {
-    background: rgb(var(--z-ink));
+    background: rgb(var(--z-surface));
+    -webkit-text-size-adjust: 100%;
     /* installed-app feel (spec: no visible scrollbar chrome) — the page still scrolls
        normally via touch/wheel/keyboard, this only hides the visual track/thumb. */
     scrollbar-width: none; /* Firefox */
@@ -33,10 +29,20 @@
   body {
     @apply bg-surface text-content font-sans antialiased;
     overscroll-behavior-y: none;
+    overflow-x: clip;
+  }
+  * {
+    min-width: 0;
   }
   h1, h2, h3 {
-    @apply font-bold tracking-tight text-balance;
+    font-family: var(--disp);
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    @apply font-bold text-balance;
   }
+  h1 { font-size: clamp(30px, 8.4vw, 42px); }
+  h2 { font-size: 23px; }
+  h3 { font-size: 17px; font-weight: 600; }
   :focus-visible {
     outline: 2px solid rgb(var(--z-brand));
     outline-offset: 2px;
@@ -48,31 +54,8 @@
 }
 
 @layer components {
-  /* gradient edge via a masked ::before ring — sits above the card's own
-     background but below its content, and never touches `background`, so cards
-     that set their own gradient/tint (grad-brand, grad-night, bg-caution/5…) still work */
   .z-card {
-    @apply relative rounded-lg bg-surface-raised shadow-card;
-  }
-  .z-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: var(--z-card-border);
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-            mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-            mask-composite: exclude;
-    pointer-events: none;
-    transition: background 0.25s var(--z-ease);
-  }
-  a.z-card:hover::before,
-  button.z-card:hover::before,
-  .z-card.group:hover::before,
-  .z-card:focus-within::before {
-    background: var(--z-card-border-hover);
+    @apply relative rounded-xl border border-line bg-surface-raised;
   }
   .z-chip {
     @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border
@@ -80,7 +63,9 @@
            transition-colors;
   }
   .z-chip[data-active='true'] {
-    @apply border-transparent bg-brand text-on-brand;
+    background: var(--yel);
+    color: var(--ony);
+    border-color: transparent;
   }
   .z-tap {
     @apply min-h-[44px] min-w-[44px];
@@ -89,10 +74,7 @@
     @apply font-bold tabular-nums tracking-tight;
   }
   .z-gradient-text {
-    background: var(--z-grad-brand);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: rgb(var(--z-brand));
   }
 }
 
@@ -102,8 +84,6 @@
   .pt-safe { padding-top: env(safe-area-inset-top); }
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
-  .grad-brand { background-image: var(--z-grad-brand); }
-  .grad-warm { background-image: var(--z-grad-warm); }
   .grad-night { background-image: var(--z-grad-night); }
 
   /* animated icons (replacing the static emoji). Motion communicates the control's

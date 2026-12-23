@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { m, AnimatePresence, softSpring } from './motion';
 import { Icon } from './Icon';
 
@@ -28,7 +29,8 @@ export function Sheet({
     };
   }, [open, onClose]);
 
-  return (
+  // portalled: the page is its own stacking context, below the tab bar
+  return createPortal(
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
@@ -72,6 +74,7 @@ export function Sheet({
           </m.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }

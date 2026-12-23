@@ -35,7 +35,7 @@ export default {
         'on-brand': 'rgb(var(--z-on-brand) / <alpha-value>)',
       },
       fontFamily: {
-        sans: ['Quicksand', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Hind Siliguri', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
         bengali: ['Hind Siliguri', 'ui-sans-serif', 'system-ui', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       fontSize: {

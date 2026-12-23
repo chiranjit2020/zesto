@@ -1,9 +1,16 @@
 import { useMemo } from 'react';
-import type { DecisionContext } from '../domain/types';
+import type { DecisionContext, EffortLevel, EquipmentId } from '../domain/types';
 import { usePrefs } from '../state/prefs';
 import { usePantry, pantryContextIds } from '../state/pantry';
 import { useKitchen, recentlyCookedNumbers } from '../state/kitchen';
-import type { Constraints } from '../components/ConstraintForm';
+
+export interface Constraints {
+  budgetInr: number | null;
+  timeMinutes: number | null;
+  maxEffort: EffortLevel | null;
+  equipment: EquipmentId[] | null;
+  calorieBand: [number, number] | null;
+}
 
 /**
  * Assembles the DecisionContext from the user's persisted world (prefs + pantry + history)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
-import { RecipeCard } from '../components/RecipeCard';
+import { DishCard } from '../components/Dish';
 import { Chip, EmptyState } from '../components/ui/primitives';
 import { RECIPES, INGREDIENT_BY_ID } from '../data/catalog';
 
@@ -89,9 +89,9 @@ export function Improviser() {
             }
           />
         ) : (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="dishes">
             {matches.map((r) => (
-              <RecipeCard key={r.number} recipe={r} />
+              <DishCard key={r.number} recipe={r} />
             ))}
           </div>
         )}

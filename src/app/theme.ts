@@ -12,6 +12,6 @@ export function useApplyTheme() {
     const dark =
       theme === 'dark' ||
       (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    meta?.setAttribute('content', dark ? '#06090f' : '#f9fafc');
+    meta?.setAttribute('content', dark ? '#171121' : '#ffffff');
   }, [theme]);
 }

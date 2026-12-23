@@ -47,9 +47,9 @@ async function loadImage(src: string): Promise<HTMLImageElement | null> {
 async function ensureFonts() {
   try {
     await Promise.all([
-      document.fonts.load('700 60px Quicksand'),
-      document.fonts.load('600 40px Quicksand'),
-      document.fonts.load('500 32px Quicksand'),
+      document.fonts.load('700 60px Hind Siliguri'),
+      document.fonts.load('600 40px Hind Siliguri'),
+      document.fonts.load('500 32px Hind Siliguri'),
     ]);
   } catch {
     /* falls back to the generic sans-serif already in the font stack below */
@@ -163,13 +163,13 @@ export interface ShareCardOptions {
   actualCostInr?: number | null;
 }
 
-const EYEBROW_FONT = '700 28px Quicksand, sans-serif';
-const TITLE_FONT = '700 66px Quicksand, sans-serif';
-const PILL_FONT = '600 30px Quicksand, sans-serif';
-const LABEL_FONT = '700 24px Quicksand, sans-serif';
-const ING_FONT = '600 36px Quicksand, sans-serif';
-const HASH_FONT = '700 56px Quicksand, sans-serif';
-const FOOT_FONT = '500 26px Quicksand, sans-serif';
+const EYEBROW_FONT = '700 28px Hind Siliguri, sans-serif';
+const TITLE_FONT = '700 66px Hind Siliguri, sans-serif';
+const PILL_FONT = '600 30px Hind Siliguri, sans-serif';
+const LABEL_FONT = '700 24px Hind Siliguri, sans-serif';
+const ING_FONT = '600 36px Hind Siliguri, sans-serif';
+const HASH_FONT = '700 56px Hind Siliguri, sans-serif';
+const FOOT_FONT = '500 26px Hind Siliguri, sans-serif';
 
 /**
  * Renders the card and resolves a PNG Blob, or `null` if canvas export genuinely isn't
@@ -254,7 +254,7 @@ export async function buildShareCard(recipe: Recipe, opts: ShareCardOptions): Pr
 
   // lockup: mark + "Zesto" wordmark, vertically centered in the hero band
   ctx.textBaseline = 'alphabetic';
-  const wordFont = '700 84px Quicksand, sans-serif';
+  const wordFont = '700 84px Hind Siliguri, sans-serif';
   ctx.font = wordFont;
   const wordWidth = ctx.measureText('Zesto').width;
   const markSize = 116;
@@ -280,7 +280,7 @@ export async function buildShareCard(recipe: Recipe, opts: ShareCardOptions): Pr
   ctx.fillText('Zesto', lockupX + markSize + gap, lockupY);
 
   ctx.fillStyle = 'rgba(165,172,197,0.85)';
-  ctx.font = '600 26px Quicksand, sans-serif';
+  ctx.font = '600 26px Hind Siliguri, sans-serif';
   const tagline = 'WHAT CAN YOU MAKE RIGHT NOW?';
   const taglineW = measureSpacedWidth(ctx, tagline, 4);
   fillSpacedText(ctx, tagline, (W - taglineW) / 2, lockupY + 56, 4);

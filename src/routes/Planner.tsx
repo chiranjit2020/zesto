@@ -1,122 +1,145 @@
-import { useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { RECIPES } from '../data/catalog';
-import { generateWeekPlan, type PlanInput } from '../domain/plan';
+import { RECIPE_BY_NUMBER } from '../data/catalog';
+import { DAYS, dayIndex, planWeek, shoppingList, swapOptions, weekKey, type WeekMeal } from '../domain/week';
+import { shortName } from '../domain/picks';
 import { usePrefs } from '../state/prefs';
 import { usePantry } from '../state/pantry';
-import { PageHeader } from '../components/PageHeader';
+import { useWeek } from '../state/week';
+import { useSession } from '../state/session';
 import { RangeControl, Segmented } from '../components/ui/Segmented';
-import { Button } from '../components/ui/Button';
-import { MetricTile } from '../components/ui/primitives';
+import { Pic } from '../components/Dish';
 import { Icon } from '../components/ui/Icon';
 import { track } from '../lib/track';
 
 export function Planner() {
-  const prefs = usePrefs();
-  const pantry = usePantry((s) => s.items.map((i) => i.ingredientId));
-  const [budget, setBudget] = useState(1000);
-  const [people, setPeople] = useState(prefs.servings);
-  const [effort, setEffort] = useState<PlanInput['maxEffort']>('low');
-  const [plan, setPlan] = useState<ReturnType<typeof generateWeekPlan> | null>(null);
+  const plan = useWeek();
+  const { week, meals, extra, budget, people, effort, allMeals, set } = plan;
+  const diet = usePrefs((s) => s.diet);
+  const items = usePantry((s) => s.items);
+  const addPantry = usePantry((s) => s.add);
+  const say = useSession((s) => s.say);
+  const pantry = items.map((i) => i.ingredientId);
+  const thisWeek = weekKey();
+  const today = dayIndex();
 
-  const build = () => {
-    const generated = generateWeekPlan(RECIPES, {
-      weeklyBudgetInr: budget,
-      people,
-      diet: prefs.diet,
-      maxEffort: effort,
-      slots: ['breakfast', 'lunch', 'dinner'],
-      pantry,
-    });
-    setPlan(generated);
-    track('planner_created', { number_of_meals: generated.meals.length, budget });
+  const build = useCallback(() => {
+    const s = useWeek.getState();
+    const mine = usePantry.getState().items.map((i) => i.ingredientId);
+    const next = planWeek(s, usePrefs.getState().diet, mine);
+    s.set({ week: weekKey(), meals: next });
+    track('planner_created', { number_of_meals: next.length, budget: s.budget });
+  }, []);
+
+  // a plan from an older week is stale; start this one fresh
+  useEffect(() => {
+    if (week !== thisWeek) build();
+  }, [week, thisWeek, build]);
+
+  const cost = (m: WeekMeal) => (RECIPE_BY_NUMBER.get(m.recipeNumber)?.costInr ?? 0) * people;
+  const total = Math.round(meals.reduce((a, m) => a + cost(m), 0));
+  const buy = shoppingList(meals, extra, pantry, today);
+
+  const swap = (meal: WeekMeal) => {
+    const pool = swapOptions(meals, meal, plan, diet, pantry);
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (!pick) return say('No other dish fits these settings');
+    set({ meals: meals.map((m) => (m === meal ? { ...m, recipeNumber: pick.number } : m)) });
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader icon="mode-plan" title="Plan my week" onBack={undefined} />
-
-      <section className="z-card p-4 space-y-5">
-        <RangeControl label="Weekly budget" min={400} max={2500} step={50} prefix="₹" value={budget} onChange={setBudget} />
+    <>
+      <h1>Your week</h1>
+      <div className="sum">
         <div>
-          <div className="text-sm font-bold mb-2">People</div>
-          <Segmented value={people} onChange={setPeople} options={[{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }]} />
+          <p>{allMeals ? 'All meals' : 'Seven dinners'}, estimated</p>
+          <b className="big">₹{total}</b>
         </div>
-        <div>
-          <div className="text-sm font-bold mb-2">Effort ceiling</div>
-          <Segmented
-            size="sm"
-            value={effort}
-            onChange={setEffort}
-            options={[
-              { value: 'very-low' as const, label: 'Very low' },
-              { value: 'low' as const, label: 'Low' },
-              { value: 'medium' as const, label: 'Medium' },
-            ]}
-          />
-        </div>
-        <p className="text-sm text-content-muted">
-          Diet: <b className="text-content">{prefs.diet === 'any' ? 'no preference' : prefs.diet}</b>{' '}
-          <Link to="/profile" className="text-brand font-semibold">change</Link>
+        <p style={{ textAlign: 'right' }}>
+          {total <= budget ? `₹${budget - total} under budget` : `₹${total - budget} over budget`}
+          <br />₹{Math.round(total / 7)} a day
         </p>
-        <Button block size="lg" onClick={build}>Generate my week</Button>
+      </div>
+
+      <section style={{ marginTop: 12 }}>
+        {meals.map((m, i) => {
+          const r = RECIPE_BY_NUMBER.get(m.recipeNumber);
+          if (!r) return null;
+          const first = meals[i - 1]?.day !== m.day;
+          return (
+            <div key={`${m.day}-${m.slot}`} className={`day ${first && m.day === today ? 'today' : ''}`}>
+              <b>{first ? DAYS[m.day] : ''}</b>
+              <Pic dish={r.number} />
+              <Link to={`/r/${r.slug}`}>
+                {allMeals && <span className="slot">{m.slot}</span>}
+                <h3>{r.title}</h3>
+                <span className="soft">₹{cost(m)}, {r.timeMinutes} min</span>
+              </Link>
+              <button className="icon" aria-label={`Swap ${DAYS[m.day]} ${m.slot}`} onClick={() => swap(m)}>
+                <Icon name="refresh" size={20} />
+              </button>
+            </div>
+          );
+        })}
       </section>
 
-      {plan && (
-        <>
-          <section className="grid grid-cols-3 gap-2.5">
-            <MetricTile value={`₹${plan.totalCostInr}`} label="week total" tone={plan.withinBudget ? 'positive' : 'warm'} />
-            <MetricTile value={`₹${plan.perDayInr}`} label="per day" />
-            <MetricTile value={plan.shoppingList.filter((s) => !s.alreadyHave).length} label="to buy" tone="brand" />
-          </section>
-          <p className="text-sm text-content-muted">{plan.note}</p>
-
-          <section>
-            <h2 className="font-bold mb-2">The week</h2>
-            <div className="space-y-2">
-              {groupByDay(plan.meals).map(([day, meals]) => (
-                <div key={day} className="z-card p-3">
-                  <div className="text-2xs font-bold uppercase tracking-wide text-content-faint mb-1.5">{day}</div>
-                  <div className="space-y-1">
-                    {meals.map((m) => (
-                      <Link key={m.slot} to={`/r/${m.recipe.slug}`} className="flex items-center justify-between text-sm hover:text-brand">
-                        <span className="capitalize text-content-muted w-20 shrink-0">{m.slot}</span>
-                        <span className="flex-1 font-semibold truncate">{m.recipe.title}</span>
-                        <span className="tabular-nums text-content-faint">₹{m.costInr}</span>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              ))}
+      <section>
+        <details>
+          <summary>Budget, people and effort</summary>
+          <div className="space-y-5">
+            <RangeControl label="Weekly budget" min={100} max={2500} step={50} prefix="₹" value={budget} onChange={(v) => set({ budget: v })} />
+            <div>
+              <h3 className="mb-2">Plan</h3>
+              <Segmented label="Plan" value={allMeals ? 'all' : 'dinner'} onChange={(v) => set({ allMeals: v === 'all' })}
+                options={[{ value: 'dinner', label: 'Dinners' }, { value: 'all', label: 'All meals' }]} />
             </div>
-          </section>
-
-          <section>
-            <h2 className="font-bold mb-2 flex items-center gap-1.5">
-              <Icon name="cart" size={17} className="text-brand" /> Shopping list
-            </h2>
-            <p className="text-2xs text-content-faint mb-2">De-duplicated — buy once, use across the week.</p>
-            <div className="z-card divide-y divide-line">
-              {plan.shoppingList.map((line) => (
-                <div key={line.ingredientId} className="px-4 py-2.5 flex items-center justify-between text-sm">
-                  <span className={line.alreadyHave ? 'line-through text-content-faint' : 'font-semibold'}>
-                    {line.name}
-                  </span>
-                  <span className="text-2xs text-content-faint">
-                    {line.alreadyHave ? 'have it' : `${line.recipeCount} ${line.recipeCount === 1 ? 'recipe' : 'recipes'}`}
-                  </span>
-                </div>
-              ))}
+            <div>
+              <h3 className="mb-2">People</h3>
+              <Segmented label="People" value={people} onChange={(v) => set({ people: v })}
+                options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))} />
             </div>
-          </section>
-        </>
-      )}
-    </div>
+            <div>
+              <h3 className="mb-2">Most effort I’ll make</h3>
+              <Segmented<typeof effort> label="Effort" value={effort} onChange={(v) => set({ effort: v })}
+                options={[{ value: 'very-low', label: 'Very low' }, { value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }]} />
+            </div>
+            <p className="soft">
+              {diet === 'any' ? 'No diet set' : diet === 'egg' ? 'Eats eggs' : 'Vegetarian, no egg'}. <Link className="link" to="/profile">Change</Link>
+            </p>
+            <button className="btn alt" onClick={() => { build(); say('New week planned'); window.scrollTo(0, 0); }}>Plan my week again</button>
+          </div>
+        </details>
+        <div className="plain" />
+      </section>
+
+      <section>
+        <h2>{buy.length ? `${buy.length} thing${buy.length > 1 ? 's' : ''} to buy` : 'Nothing to buy'}</h2>
+        {buy.map(({ id, recipes }) => (
+          <label className="check" key={id}>
+            <Pic ingredient={id} />
+            <span>
+              <b>{shortName(id)}</b>
+              {recipes.length > 0 && (
+                <><br /><small className="soft">For {recipes[0]}{recipes.length > 1 ? ` and ${recipes.length - 1} more` : ''}</small></>
+              )}
+            </span>
+            <input
+              type="checkbox"
+              checked={false}
+              aria-label={`Bought ${shortName(id)}`}
+              onChange={() => {
+                addPantry(id);
+                set({ extra: extra.filter((x) => x !== id) });
+                say(`${shortName(id)} is in your kitchen`);
+                track('pantry_updated', { action: 'add', ingredient_count: usePantry.getState().items.length });
+              }}
+            />
+          </label>
+        ))}
+        <p className="soft" style={{ marginTop: 12 }}>
+          {buy.length ? 'Tick something and it moves into your kitchen.' : 'Your kitchen covers the rest of this week.'}
+        </p>
+      </section>
+    </>
   );
-}
-
-function groupByDay(meals: ReturnType<typeof generateWeekPlan>['meals']) {
-  const map = new Map<string, typeof meals>();
-  for (const m of meals) map.set(m.day, [...(map.get(m.day) ?? []), m]);
-  return [...map.entries()];
 }

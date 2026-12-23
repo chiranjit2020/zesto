@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import type { DecisionContext } from '../domain/types';
 import { RECIPES } from '../data/catalog';
 import { rankRecipes, suggestRelaxations } from '../domain/recommend';
-import { MatchCard } from './RecipeCard';
+import { DishRow } from './Dish';
 import { EmptyState } from './ui/primitives';
 import { Button } from './ui/Button';
 import type { IconName } from './ui/Icon';
@@ -64,9 +64,14 @@ export function ResultsView({
   }
 
   return (
-    <div className="space-y-3">
+    <div>
       {results.map((s, i) => (
-        <MatchCard key={s.recipe.number} scored={s} rank={i} />
+        <DishRow
+          key={s.recipe.number}
+          recipe={s.recipe}
+          missing={s.missingIngredients}
+          onClick={() => track('recommendation_clicked', { recipe_number: s.recipe.number, rank: i })}
+        />
       ))}
     </div>
   );

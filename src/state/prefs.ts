@@ -4,6 +4,8 @@ import { DEFAULT_PREFERENCES, type Diet, type EffortLevel, type EquipmentId, typ
 import type { IconName } from '../components/ui/Icon';
 
 interface PrefsStore extends Preferences {
+  /** the white-first redesign has settled this device's theme (see `merge`) */
+  whiteFirst: boolean;
   hasOnboarded: boolean;
   set: (patch: Partial<Preferences & { hasOnboarded: boolean }>) => void;
   toggleEquipment: (e: EquipmentId) => void;
@@ -11,8 +13,10 @@ interface PrefsStore extends Preferences {
   reset: () => void;
 }
 
-const DEFAULTS: Preferences & { hasOnboarded: boolean } = {
+const DEFAULTS: Preferences & { hasOnboarded: boolean; whiteFirst: boolean } = {
   ...DEFAULT_PREFERENCES,
+  theme: 'light',
+  whiteFirst: true,
   hasOnboarded: false,
 };
 
@@ -35,7 +39,17 @@ export const usePrefs = create<PrefsStore>()(
         })),
       reset: () => set(DEFAULTS),
     }),
-    { name: 'zesto.prefs.v1' },
+    {
+      name: 'zesto.prefs.v1',
+      // Zesto used to default to 'system', so a stored 'system' almost always means "never
+      // chose". Move those to light once; picking System afterwards sticks. Done here and
+      // not with a persist `version`, which older builds would reject, losing the prefs.
+      merge: (stored, current) => {
+        const s = (stored ?? {}) as Partial<PrefsStore>;
+        const theme = !s.whiteFirst && s.theme === 'system' ? 'light' : (s.theme ?? current.theme);
+        return { ...current, ...s, theme, whiteFirst: true };
+      },
+    },
   ),
 );
 

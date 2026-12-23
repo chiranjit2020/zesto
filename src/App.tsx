@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { useApplyTheme } from './app/theme';
 import { ZMark } from './components/ui/ZMark';
-import { MotionProvider, AnimatePresence, m, pageVariants } from './components/ui/motion';
+import { MotionProvider, m } from './components/ui/motion';
 import { Home } from './routes/Home';
 import { Onboarding } from './components/Onboarding';
 import { useNotifications } from './state/notifications';
@@ -11,12 +11,8 @@ import { usePrefs } from './state/prefs';
 import { useOnboardingUI } from './state/onboardingUI';
 import { track } from './lib/track';
 
-const WhatCanIMake = lazy(() => import('./routes/WhatCanIMake').then((m) => ({ default: m.WhatCanIMake })));
-const Broke = lazy(() => import('./routes/Broke').then((m) => ({ default: m.Broke })));
-const Tired = lazy(() => import('./routes/Tired').then((m) => ({ default: m.Tired })));
-const Midnight = lazy(() => import('./routes/Midnight').then((m) => ({ default: m.Midnight })));
+const Picks = lazy(() => import('./routes/Picks').then((m) => ({ default: m.Picks })));
 const Leftovers = lazy(() => import('./routes/Leftovers').then((m) => ({ default: m.Leftovers })));
-const Surprise = lazy(() => import('./routes/Surprise').then((m) => ({ default: m.Surprise })));
 const Improviser = lazy(() => import('./routes/Improviser').then((m) => ({ default: m.Improviser })));
 const Discover = lazy(() => import('./routes/Discover').then((m) => ({ default: m.Discover })));
 const RecipeDetail = lazy(() => import('./routes/RecipeDetail').then((m) => ({ default: m.RecipeDetail })));
@@ -64,9 +60,6 @@ function Loading() {
     </div>
   );
 }
-
-/** the cooking screen is its own full-screen surface — no page-transition chrome */
-const FULLSCREEN = /^\/cook\//;
 
 /**
  * Foreground push messages (spec §18) only need wiring up for users who've actually
@@ -183,69 +176,48 @@ export default function App() {
   useNotificationOpenTracking();
   const location = useLocation();
   useScrollToTop(location.pathname);
-  const fullscreen = FULLSCREEN.test(location.pathname);
 
   const hasOnboarded = usePrefs((s) => s.hasOnboarded);
   const setPrefs = usePrefs((s) => s.set);
   const replaying = useOnboardingUI((s) => s.replaying);
   const endReplay = useOnboardingUI((s) => s.endReplay);
 
-  if (!hasOnboarded || replaying) {
-    return (
-      <MotionProvider>
-        <Onboarding
-          onDone={() => {
-            setPrefs({ hasOnboarded: true });
-            endReplay();
-          }}
-        />
-      </MotionProvider>
-    );
-  }
-
-  const routes = (
-    <Routes location={location}>
-      <Route path="/" element={<Home />} />
-      <Route path="/make" element={<WhatCanIMake />} />
-      <Route path="/broke" element={<Broke />} />
-      <Route path="/tired" element={<Tired />} />
-      <Route path="/midnight" element={<Midnight />} />
-      <Route path="/leftovers" element={<Leftovers />} />
-      <Route path="/surprise" element={<Surprise />} />
-      <Route path="/improvise" element={<Improviser />} />
-      <Route path="/discover" element={<Discover />} />
-      <Route path="/r/:slug" element={<RecipeDetail />} />
-      <Route path="/cook/:slug" element={<CookMode />} />
-      <Route path="/pantry" element={<Pantry />} />
-      <Route path="/planner" element={<Planner />} />
-      <Route path="/profile" element={<Profile />} />
-      <Route path="/about" element={<About />} />
-      <Route path="*" element={<NotFound />} />
-    </Routes>
-  );
+  const welcome = !hasOnboarded || replaying;
 
   return (
     <MotionProvider>
-      <Layout>
-        <Suspense fallback={<Loading />}>
-          {fullscreen ? (
-            routes
-          ) : (
-            <AnimatePresence mode="wait" initial={false}>
-              <m.div key={pageKey(location.pathname)} variants={pageVariants} initial="initial" animate="enter" exit="exit">
-                {routes}
-              </m.div>
-            </AnimatePresence>
-          )}
-        </Suspense>
+      <Layout welcome={welcome}>
+        {welcome ? (
+          <Onboarding
+            onDone={() => {
+              setPrefs({ hasOnboarded: true });
+              endReplay();
+            }}
+          />
+        ) : (
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/make" element={<Picks />} />
+              <Route path="/discover" element={<Discover />} />
+              <Route path="/r/:slug" element={<RecipeDetail />} />
+              <Route path="/cook/:slug" element={<CookMode />} />
+              <Route path="/planner" element={<Planner />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/pantry" element={<Pantry />} />
+              <Route path="/leftovers" element={<Leftovers />} />
+              <Route path="/improvise" element={<Improviser />} />
+              <Route path="/about" element={<About />} />
+              {/* these were pages of their own; old links and notifications still use them */}
+              <Route path="/broke" element={<Navigate to="/make?mood=broke" replace />} />
+              <Route path="/tired" element={<Navigate to="/make?mood=tired" replace />} />
+              <Route path="/midnight" element={<Navigate to="/make?mood=midnight" replace />} />
+              <Route path="/surprise" element={<Navigate to="/make" replace />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        )}
       </Layout>
     </MotionProvider>
   );
-}
-
-/** Transition on top-level section change, not on every query-param tweak. */
-function pageKey(pathname: string): string {
-  const seg = pathname.split('/').filter(Boolean);
-  if (seg[0] === 'r') return 'recipe';
-  return seg[0] ?? 'home';
 }

@@ -31,3 +31,4 @@ if (!window.matchMedia) {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
 }
+window.scrollTo = (() => {}) as typeof window.scrollTo;

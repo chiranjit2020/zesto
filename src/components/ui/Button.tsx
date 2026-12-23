@@ -6,15 +6,15 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'warm' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
 
 const base =
-  'inline-flex items-center justify-center gap-2 font-semibold rounded-full transition-all ' +
+  'inline-flex shrink-0 whitespace-nowrap items-center justify-center gap-2 font-semibold rounded-full transition-all ' +
   'duration-200 ease-zesto active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none ' +
   'focus-visible:outline-2 select-none';
 
 const variants: Record<Variant, string> = {
-  primary: 'grad-brand text-white shadow-glow hover:brightness-105',
-  secondary: 'bg-surface-raised text-content border border-line hover:bg-surface-sunken',
+  primary: 'bg-brand text-on-brand hover:brightness-105',
+  secondary: 'bg-surface-sunken text-content hover:bg-line',
   ghost: 'text-content-muted hover:bg-surface-sunken hover:text-content',
-  warm: 'grad-warm text-ink shadow-[0_6px_24px_-6px_rgb(var(--z-amber)/0.6)] hover:brightness-105',
+  warm: 'bg-[#fdcf00] text-[#1d1629] hover:brightness-105',
   danger: 'bg-critical/10 text-critical border border-critical/30 hover:bg-critical/15',
 };
 

@@ -53,6 +53,15 @@ registerRoute(
   }),
 );
 
+// food pictures are cached as they're seen, not all up front
+registerRoute(
+  ({ url }) => url.origin === self.location.origin && url.pathname.includes('/food/'),
+  new CacheFirst({
+    cacheName: 'zesto-food',
+    plugins: [new CacheableResponsePlugin({ statuses: [200] }), new ExpirationPlugin({ maxEntries: 400 })],
+  }),
+);
+
 registerRoute(
   ({ url }) => url.pathname.includes('/splash/'),
   new CacheFirst({

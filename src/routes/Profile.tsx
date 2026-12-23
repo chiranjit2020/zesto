@@ -1,19 +1,19 @@
-import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { usePrefs, DIETS, EQUIPMENT_OPTIONS } from '../state/prefs';
 import { useKitchen, computeWeekStats, cookingStreakDays } from '../state/kitchen';
 import { usePantry } from '../state/pantry';
 import { RECIPE_BY_NUMBER } from '../data/catalog';
-import { MetricTile, SectionHeader, Chip, EmptyState, Badge } from '../components/ui/primitives';
+import { SectionHeader, Chip, EmptyState, Badge } from '../components/ui/primitives';
 import { Segmented } from '../components/ui/Segmented';
 import { Button } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icon';
-import { RecipeCard } from '../components/RecipeCard';
+import { DishCard } from '../components/Dish';
 import { NotificationsSettings } from '../components/NotificationsSettings';
 import { NotificationHistory } from '../components/NotificationHistory';
 import { HelpFeedback } from '../components/HelpFeedback';
 import { useNotifications } from '../state/notifications';
-import { rupee2, relativeDay } from '../lib/format';
+import { relativeDay } from '../lib/format';
 import { CHALLENGES, challengeProgress } from '../domain/challenges';
 import { useInstallPrompt } from '../app/useInstallPrompt';
 
@@ -29,17 +29,23 @@ export function Profile() {
   const favRecipes = favorites.map((n) => RECIPE_BY_NUMBER.get(n)).filter(Boolean);
   const recent = history.slice(0, 6);
 
+  // the bell links to /profile#notifications; the router doesn't scroll to hashes itself
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">You</h1>
+      <h1>You</h1>
 
       {install.available && (
-        <div className="z-card p-4 grad-brand text-white flex items-center justify-between gap-3">
+        <div className="rounded-xl p-4 bg-surface-sunken flex items-center justify-between gap-3">
           <div>
             <div className="font-bold">Install Zesto</div>
-            <div className="text-xs opacity-90">Full screen, works offline, opens like an app.</div>
+            <div className="text-sm text-content-muted">Full screen, works offline, opens like an app.</div>
           </div>
-          <Button variant="secondary" size="sm" onClick={install.prompt}>Install</Button>
+          <Button size="sm" onClick={install.prompt}>Install</Button>
         </div>
       )}
 
@@ -54,18 +60,24 @@ export function Profile() {
           <EmptyState icon="trend" title="No meals logged yet" body="Finish a recipe in cooking mode and it lands here." />
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-2.5">
-              <MetricTile value={stats.mealsCooked} label="meals cooked" tone="brand" />
-              <MetricTile value={`₹${stats.moneySpentInr}`} label="spent" />
-              <MetricTile value={`~${stats.estCalories.toLocaleString('en-IN')}`} label="est. kcal" sub="estimated" />
-              <MetricTile value={rupee2(stats.avgMealInr)} label="avg / meal" />
-              <MetricTile value={`₹${stats.estimatedSavedInr}`} label="est. saved" tone="positive" sub="vs ordering" />
-              <MetricTile value={stats.leftoversRescued} label="leftovers rescued" tone="positive" />
+            <div className="sum" style={{ marginTop: 0 }}>
+              <div>
+                <p>Saved compared with ordering</p>
+                <b className="big">₹{stats.estimatedSavedInr}</b>
+              </div>
+              <p style={{ textAlign: 'right' }}>
+                {stats.mealsCooked} meal{stats.mealsCooked === 1 ? '' : 's'} cooked
+                <br />₹{stats.moneySpentInr} spent
+              </p>
             </div>
+            <p className="soft" style={{ marginTop: 12 }}>
+              About ₹{Math.round(stats.avgMealInr)} a meal, ~{stats.estCalories.toLocaleString('en-IN')} kcal estimated,{' '}
+              {stats.leftoversRescued} leftover{stats.leftoversRescued === 1 ? '' : 's'} used up.
+            </p>
             {stats.insights.length > 0 && (
               <ul className="mt-3 space-y-1.5">
                 {stats.insights.map((i) => (
-                  <li key={i} className="text-sm text-content-muted">→ {i}</li>
+                  <li key={i} className="text-content-muted">{i}</li>
                 ))}
               </ul>
             )}
@@ -90,7 +102,7 @@ export function Profile() {
                 </div>
                 <p className="text-2xs text-content-faint mt-0.5">{c.description}</p>
                 <div className="mt-2 h-1.5 rounded-full bg-surface-sunken overflow-hidden">
-                  <div className="h-full grad-warm transition-all" style={{ width: `${Math.min(100, (p.current / c.target) * 100)}%` }} />
+                  <div className="h-full bg-[#fdcf00] transition-all" style={{ width: `${Math.min(100, (p.current / c.target) * 100)}%` }} />
                 </div>
               </div>
             );
@@ -120,14 +132,14 @@ export function Profile() {
 
       {favRecipes.length > 0 && (
         <section>
-          <SectionHeader title="Favorites" />
-          <div className="grid grid-cols-2 gap-2.5">
-            {favRecipes.map((r) => r && <RecipeCard key={r.number} recipe={r} />)}
+          <SectionHeader title="Saved recipes" />
+          <div className="dishes">
+            {favRecipes.map((r) => r && <DishCard key={r.number} recipe={r} />)}
           </div>
         </section>
       )}
 
-      <NotificationsSettings />
+      <div id="notifications" className="scroll-mt-20"><NotificationsSettings /></div>
 
       <NotificationHistory />
 

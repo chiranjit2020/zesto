@@ -38,11 +38,11 @@ export function RecipeFeedback({ recipeNumber }: { recipeNumber: number }) {
   };
 
   if (done) {
-    return <p className="text-xs text-content-faint mt-5 pt-4 border-t border-line">Thanks for the feedback 🙏</p>;
+    return <p className="text-xs text-content-faint">Thanks for the feedback 🙏</p>;
   }
 
   return (
-    <div className="mt-5 pt-4 border-t border-line">
+    <div>
       <p className="text-sm font-semibold mb-2">Was this recipe useful?</p>
       {rating !== 'down' ? (
         <div className="flex gap-3 justify-center">

@@ -9,8 +9,9 @@ import { Sheet } from '../components/ui/Sheet';
 import { Button } from '../components/ui/Button';
 import { EmptyState, Badge, SectionHeader } from '../components/ui/primitives';
 import { Icon } from '../components/ui/Icon';
-import { RecipeCard } from '../components/RecipeCard';
+import { DishCard } from '../components/Dish';
 import { relativeDay } from '../lib/format';
+import { PageHeader } from '../components/PageHeader';
 import { track } from '../lib/track';
 
 export function Pantry() {
@@ -45,8 +46,8 @@ export function Pantry() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">My pantry</h1>
+      <div className="flex items-end justify-between gap-3">
+        <PageHeader title="Expiry dates" sub="Everything in your kitchen, and when it goes off." />
         <Button size="sm" onClick={() => setSheetOpen(true)}>+ Add</Button>
       </div>
 
@@ -130,9 +131,9 @@ export function Pantry() {
                 Add one or two more staples — you're close. <Link to="/discover" className="text-brand font-semibold">Browse all</Link>
               </p>
             ) : (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="dishes">
                 {canMake.map((s) => (
-                  <RecipeCard key={s.recipe.number} recipe={s.recipe} footnote={s.reasons[0]} />
+                  <DishCard key={s.recipe.number} recipe={s.recipe} />
                 ))}
               </div>
             )}

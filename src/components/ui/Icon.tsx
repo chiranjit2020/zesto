@@ -6,7 +6,7 @@ import {
   Croissant, Refrigerator, Lightbulb, PartyPopper, Repeat2, TrendingUp, Flame as Streak,
   Microwave, CookingPot, Coffee, Sandwich, EggFried, Disc, Soup as SoupPot,
   ArrowRight, ArrowLeft, Star, Shuffle, ListChecks, X, Check, Circle, Plus,
-  Bell, BellOff, BellRing, Bug, Heart, ThumbsUp, ThumbsDown, Volume2,
+  Bell, BellOff, BellRing, Bug, Heart, ThumbsUp, ThumbsDown, Volume2, BookOpen, RefreshCw, SlidersHorizontal,
   type LucideProps,
 } from 'lucide-react';
 
@@ -32,6 +32,9 @@ const REGISTRY = {
   'nav-planner': CalendarDays,
   'nav-profile': User,
   // ui / states
+  book: BookOpen,
+  refresh: RefreshCw,
+  filter: SlidersHorizontal,
   cook: ChefHat,
   sparkle: Sparkles,
   time: Clock,
