@@ -33,10 +33,11 @@ cleanupOutdatedCaches();
 // injected at build time from the globPatterns/globIgnores in vite.config.ts
 precacheAndRoute(self.__WB_MANIFEST);
 
-// SPA navigations fall back to the precached offline shell when the network is down —
-// same as navigateFallback + navigateFallbackDenylist did under generateSW.
+// Every page is the one app shell, and the shell works offline. A NavigationRoute answers
+// all navigations, online ones too, so this must be index.html: bound to offline.html it
+// showed "You're offline" on any refresh or shared link that wasn't the home page.
 registerRoute(
-  new NavigationRoute(createHandlerBoundToURL(`${import.meta.env.BASE_URL}offline.html`), {
+  new NavigationRoute(createHandlerBoundToURL(`${import.meta.env.BASE_URL}index.html`), {
     denylist: [/^\/api/],
   }),
 );
