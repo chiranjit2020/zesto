@@ -78,7 +78,8 @@ export default defineConfig({
       },
       registerType: 'autoUpdate',
       includeAssets: [
-        'favicon.svg', 'favicon.ico', 'favicon-96.png', 'offline.html',
+        // offline.html is left to globPatterns: its hash must be taken after offlineBase() has run
+        'favicon.svg', 'favicon.ico', 'favicon-96.png',
         'icons/*.png', 'zesto-mark.png',
       ],
       manifest: {
