@@ -8,7 +8,7 @@ import './index.css';
 
 registerSW({ immediate: true });
 
-// Vite's BASE_URL is '/zesto/' in production, '/' in dev — strip the trailing slash for RR.
+// Vite's BASE_URL is '/zesto/' on GitHub Pages, '/' on Vercel — strip the trailing slash for RR.
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

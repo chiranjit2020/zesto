@@ -1,12 +1,13 @@
 import { defineConfig, type Plugin } from 'vite';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
-// Served under a subpath on GitHub Pages: https://chiranjitkarmakar.com/zesto/
-const BASE = '/zesto/';
+// GitHub Pages serves the app under a subpath (https://chiranjitkarmakar.com/zesto/), Vercel
+// serves it from the root. Vercel sets VERCEL=1 while it builds.
+const BASE = process.env.VERCEL ? '/' : '/zesto/';
 
 /**
  * Build-time version identifier (docs/ANALYTICS_FEEDBACK_PLAN.md, open question 4) —
@@ -23,6 +24,21 @@ function gitShortSha(): string {
   } catch {
     return 'dev';
   }
+}
+
+/**
+ * Vite fills in %BASE_URL% in index.html but copies public/ files as they are, so do the same
+ * for offline.html. Runs in writeBundle, before the PWA plugin hashes the file for precaching.
+ */
+function offlineBase(): Plugin {
+  return {
+    name: 'offline-base',
+    apply: 'build',
+    writeBundle() {
+      const file = resolve(__dirname, 'dist', 'offline.html');
+      writeFileSync(file, readFileSync(file, 'utf8').replaceAll('%BASE_URL%', BASE));
+    },
+  };
 }
 
 /** GitHub Pages has no SPA rewrite — a copy of index.html at 404.html makes deep links work. */
@@ -45,6 +61,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    offlineBase(),
     VitePWA({
       // Hand-authored src/sw.ts owns the service worker instead of a generated one —
       // the seam that lets Firebase Cloud Messaging's background-message handler live
